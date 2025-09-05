@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  cs263:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    working_dir: /src
+    command: gunicorn main:app --bind 0.0.0.0:5263
+    ports:
+      - "5263:5263"
+    restart: unless-stopped

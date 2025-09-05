@@ -167,17 +167,19 @@ def process_self_service(repo: str, username: str) -> tuple[bool, str]:
         "Authorization": "Bearer " + GITHUB_PAT
     }
     r = requests.get(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/invitations?per_page=1", headers=headers)
-    if r.status != 200:
+    if r.status_code == 404:
+        return False, "Repo does not exist. If you've already accepted the assignment, please make an Ed post"
+    if r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
     try:
         invite_id = r.json()[0]["id"]
     except:
-        return False, "Repo or invite doesn't exist. You may already have access. Otherwise, please make an Ed post"
+        return False, "There is no pending invite. You may already have access. Otherwise, please make an Ed post"
     r = requests.delete(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/invitations/{invite_id}", headers=headers)
-    if r.status != 200:
+    if r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
     r = requests.put(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/collaborators/{username}", headers=headers, json={"permission": "push"})
-    if r.status != 200:
+    if r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
     return True, "Check your GitHub account email for a new invitation to the repo"
 

@@ -18,13 +18,9 @@
 
 {% with msg = get_flashed_messages(with_categories=True) %}
   {% if msg %}
-      {% for category, message in msg %}
-          <div class="msgs">
-    {% for cat, msg in messages %}
+    {% for cat, msg in msg %}
       <div class="msg {{ 'success' if cat == 'success' else 'error' if cat == 'error' else '' }}">{{ msg }}</div>
     {% endfor %}
-  </div>
-      {% endfor %}
   {% endif %}
 {% endwith %}
 {% endblock %}
