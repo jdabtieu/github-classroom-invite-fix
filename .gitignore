@@ -1,0 +1,8 @@
+.env
+Lib
+Scripts
+bin
+Lib64
+.venv
+flask_session
+__pycache__
