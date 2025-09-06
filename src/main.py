@@ -30,6 +30,7 @@ GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET")
 SECRET_KEY = os.getenv("SECRET_KEY")
 BASE_URL = os.getenv("BASE_URL")
 GITHUB_PAT = os.getenv("GITHUB_PAT")
+GH_ORG_NAME = "harvard-cs263"
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
@@ -77,9 +78,9 @@ def _fetch_github_username(token: str) -> str:
 # Routes
 # -----------------------------
 @app.route("/cs2630-gh-self-service", methods=["GET", "POST"])
-def cs2630_self_service():
+def home():
     """If not logged in, kick off OAuth. If logged in, render the self‑service form.
-    POST to this route to submit the selection (with CSRF via Flask‑WTF).
+    POST to this route to submit the selection.
     """
     username = session.get("gh_username")
 
@@ -108,7 +109,7 @@ def cs2630_self_service():
         repo = form.repo.data
         success, message = process_self_service(repo, username)
         flash(message, "success" if success else "error")
-        return redirect(url_for("cs2630_self_service"))
+        return redirect(url_for("home"))
     else:
         flash("Form error", "error")
         return render_template(
@@ -145,7 +146,7 @@ def oauth_callback():
     session["gh_username"] = username
 
     flash("Signed in with GitHub successfully.", "success")
-    return redirect(url_for("cs2630_self_service"))
+    return redirect(url_for("home"))
 
 
 @app.route("/cs2630-gh-self-service/logout")
@@ -154,31 +155,29 @@ def logout():
     return redirect("/")
 
 
-# -----------------------------
-# Placeholder: implement your processing here
-# -----------------------------
-
 def process_self_service(repo: str, username: str) -> tuple[bool, str]:
-    """Replace this stub with your real processing.
-    Return (success: bool, message: str).
-    """
     headers = {
         "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + GITHUB_PAT
     }
-    r = requests.get(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/invitations?per_page=1", headers=headers)
+    # Get existing invitation
+    r = requests.get(f"https://api.github.com/repos/{GH_ORG_NAME}/{repo}-{username}/invitations?per_page=1", headers=headers)
     if r.status_code == 404:
         return False, "Repo does not exist. If you've already accepted the assignment, please make an Ed post"
-    if r.status_code >= 300:
+    elif r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
     try:
         invite_id = r.json()[0]["id"]
     except:
         return False, "There is no pending invite. You may already have access. Otherwise, please make an Ed post"
-    r = requests.delete(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/invitations/{invite_id}", headers=headers)
+    
+    # Delete existing invitation
+    r = requests.delete(f"https://api.github.com/repos/{GH_ORG_NAME}/{repo}-{username}/invitations/{invite_id}", headers=headers)
     if r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
-    r = requests.put(f"https://api.github.com/repos/harvard-cs263/{repo}-{username}/collaborators/{username}", headers=headers, json={"permission": "push"})
+    
+    # Re-invite user with write access
+    r = requests.put(f"https://api.github.com/repos/{GH_ORG_NAME}/{repo}-{username}/collaborators/{username}", headers=headers, json={"permission": "push"})
     if r.status_code >= 300:
         return False, "API call failed, please make an Ed post"
     return True, "Check your GitHub account email for a new invitation to the repo"
