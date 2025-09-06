@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>CS2630 GitHub Classroom Self‑Service</h1>
-<p class="sub">Logged in as <strong>{{ username }}</strong> <span class="tag">GitHub</span> · <a href="{{ url_for('logout') }}">Sign out</a></p>
+<h1>{{ COURSE_NAME }} GitHub Classroom Self‑Service</h1>
+<p class="sub">Logged in as <strong>{{ username }}</strong> <span class="tag">GitHub</span> · <a href="{{ url_for('base.logout') }}">Sign out</a></p>
 <div class="sep"></div>
-<form method="post" action="{{ url_for('cs2630_self_service') }}">
+<form method="post" action="{{ url_for('base.home') }}">
   {{ form.csrf_token }}
   <div class="row">
     <label for="repo" class="muted">Choose a repository:</label>

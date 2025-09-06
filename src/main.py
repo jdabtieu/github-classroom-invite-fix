@@ -11,6 +11,7 @@ from flask import (
     session,
     url_for,
     flash,
+    Blueprint
 )
 
 from flask_session import Session
@@ -31,9 +32,14 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 BASE_URL = os.getenv("BASE_URL")
 GITHUB_PAT = os.getenv("GITHUB_PAT")
 GH_ORG_NAME = "harvard-cs263"
+REPO_TEMPLATES = ["write-a-story", "buffer-overflows", "reverse-engineering-2024", "sandboxing"]  # write-a-story-STUDENTUSERNAME
+BASE_PATH = "/cs2630-gh-self-service"
+COURSE_NAME = "CS 2630"
 
 app = Flask(__name__)
 app.secret_key = SECRET_KEY
+routes = Blueprint("base", __name__, template_folder='templates')
+app.jinja_env.globals["COURSE_NAME"] = COURSE_NAME
 
 # Sessions
 app.config.update(
@@ -48,7 +54,6 @@ CSRFProtect(app)
 # -----------------------------
 # Forms
 # -----------------------------
-REPO_TEMPLATES = ["write-a-story", "buffer-overflows", "reverse-engineering-2024", "sandboxing"]
 class SelfServiceForm(FlaskForm):
     repo = SelectField("Repository", choices=[(r, r) for r in REPO_TEMPLATES], validators=[DataRequired()])
     submit = SubmitField("Submit")
@@ -61,7 +66,7 @@ def _exchange_code_for_token(code: str) -> str:
         "client_id": GITHUB_CLIENT_ID,
         "client_secret": GITHUB_CLIENT_SECRET,
         "code": code,
-        "redirect_uri": BASE_URL + url_for("oauth_callback"),
+        "redirect_uri": BASE_URL + url_for("base.oauth_callback"),
     }
     resp = requests.post("https://github.com/login/oauth/access_token", data=data, headers={"Accept": "application/json"}, timeout=10)
     resp.raise_for_status()
@@ -77,7 +82,7 @@ def _fetch_github_username(token: str) -> str:
 # -----------------------------
 # Routes
 # -----------------------------
-@app.route("/cs2630-gh-self-service", methods=["GET", "POST"])
+@routes.route("/", methods=["GET", "POST"])
 def home():
     """If not logged in, kick off OAuth. If logged in, render the self‑service form.
     POST to this route to submit the selection.
@@ -90,7 +95,7 @@ def home():
         session["oauth_state"] = state
         params = {
             "client_id": GITHUB_CLIENT_ID,
-            "redirect_uri": BASE_URL + url_for("oauth_callback"),
+            "redirect_uri": BASE_URL + url_for("base.oauth_callback"),
             "state": state,
         }
         return redirect(f"https://github.com/login/oauth/authorize?{urlencode(params)}")
@@ -109,7 +114,7 @@ def home():
         repo = form.repo.data
         success, message = process_self_service(repo, username)
         flash(message, "success" if success else "error")
-        return redirect(url_for("home"))
+        return redirect(url_for("base.home"))
     else:
         flash("Form error", "error")
         return render_template(
@@ -119,7 +124,7 @@ def home():
             form=form,
         )
 
-@app.route("/cs2630-gh-self-service/oauth")
+@routes.route("/oauth")
 def oauth_callback():
     # Error from GitHub
     if "error" in request.args:
@@ -146,10 +151,10 @@ def oauth_callback():
     session["gh_username"] = username
 
     flash("Signed in with GitHub successfully.", "success")
-    return redirect(url_for("home"))
+    return redirect(url_for("base.home"))
 
 
-@app.route("/cs2630-gh-self-service/logout")
+@routes.route("/logout")
 def logout():
     session.pop("gh_username", None)
     return redirect("/")
@@ -182,3 +187,5 @@ def process_self_service(repo: str, username: str) -> tuple[bool, str]:
         return False, "API call failed, please make an Ed post"
     return True, "Check your GitHub account email for a new invitation to the repo"
 
+
+app.register_blueprint(routes, url_prefix=BASE_PATH)
